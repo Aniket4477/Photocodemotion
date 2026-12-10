@@ -9,7 +9,7 @@ export function getDefaultSettings(viewportWidth = 1280): Settings {
   return {
     cols: viewportWidth <= 600 ? 90 : 132,
     contrast: 1.15,
-    motion: 1.15,
+    motion: 1.0,
     ramp: 'classic',
     theme: 'slate',
     glow: true,
@@ -18,7 +18,7 @@ export function getDefaultSettings(viewportWidth = 1280): Settings {
     zoom: 1,
     panX: 0,
     panY: 0,
-    loop: false,
+    loop: true,
     loopSeconds: 8,
   };
 }

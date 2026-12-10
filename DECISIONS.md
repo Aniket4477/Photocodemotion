@@ -21,3 +21,9 @@ This file records defaults and engineering choices made while implementing the L
 - **Auto-tune heuristic**: `autoTuneFromSource` maps standard deviation of luminance (`stdLum`) around a 0.24 portrait baseline into a contrast multiplier clamped to `[0.6, 2.2]` (0.05 steps) and selects the light `paper` theme when `meanLum > 0.6` (otherwise `slate`).
 - **Touch scroll vs pan**: At `zoom === 1` in `cover` mode, `#asciiCanvas` uses `touch-action: pan-y` so mobile visitors can swipe down to the landing sections naturally while taps still trigger ripples; zooming in (`zoom > 1`) or selecting `contain` switches to `touch-action: none` for full 2D drag-panning and pinch-zoom.
 - **OG preview image**: `public/og-image.png` (1200×630) is captured directly from the live ASCII renderer at `t = 0`.
+
+## Phase 3: Export and Looping
+
+- **Export muxers (`MIT`)**: Selected `mp4-muxer@5.2.2` (MIT) and `webm-muxer@5.1.4` (MIT) alongside `gifenc@1.0.3` (MIT) over `mediabunny` (`MPL-2.0`) so all runtime dependencies strictly satisfy the MIT / Apache-2.0 / BSD license requirement. All three are lazy-loaded via dynamic `import()` or Web Worker so the initial JS bundle stays under 15 KB gzipped.
+- **Seamless loop timing**: `loop: true` and `loopSeconds: 8` (`motion: 1.0`) are now enabled by default. Every angular frequency in `render/motion.ts` snaps to `k * 2π / T` (`k >= 1`), and `motion` scales oscillation amplitude in loop mode so `motionAt(0) === motionAt(T)` within `1e-9` while keeping classic non-looping timing available behind the Loop/Classic toggle.
+- **Video fallback**: Runtime feature detection uses `VideoEncoder.isConfigSupported` first (H.264 MP4 -> VP9/VP8 WebM) and falls back to `MediaRecorder` via `MediaRecorder.isTypeSupported` with a real-time warning; user-agent sniffing is never used.

@@ -3,9 +3,12 @@ import { clampPan, getDefaultSettings, loadPersistedSettings, SettingsStore } fr
 import { autoTuneFromSource } from './image/autoTune';
 import { ImageLoadError, loadDemoImage, loadImageFile } from './image/loadImage';
 import { prepareSource } from './image/prepareSource';
+import { exportOffscreenPng } from './export/png';
+import { copyPlainText } from './export/text';
 import { Canvas2DRenderer } from './render/canvas2d';
 import type { PreparedSource, RenderParams } from './render/types';
 import { setupDropzone } from './ui/dropzone';
+import { ExportDialogController } from './ui/exportDialog';
 import { setupHud } from './ui/hud';
 import { renderMakeItYoursPreviews } from './ui/previews';
 import { ToastManager } from './ui/toast';
@@ -114,6 +117,18 @@ async function handleFile(file: File): Promise<void> {
   }
 }
 
+const exportDialog = new ExportDialogController({
+  getSource: () => currentSource,
+  getSettings: () => store.get(),
+  getClock: () => clock,
+  getStageSize: stageSize,
+  getRenderer: () => renderer,
+  onLoopSecondsChange: (loopSeconds) => {
+    store.update({ loop: true, loopSeconds });
+  },
+  onToast: (msg, kind) => toast.show(msg, kind),
+});
+
 const hud = setupHud(stage, canvas, store, {
   onFileSelected: (file) => {
     void handleFile(file);
@@ -135,20 +150,22 @@ const hud = setupHud(stage, canvas, store, {
     scanlines.style.opacity = glow ? '0.45' : '0.15';
   },
   onCopyText: async () => {
-    const text = renderer.toText(currentRenderParams());
-    if (!text) return;
     try {
-      await navigator.clipboard.writeText(text);
+      await copyPlainText(renderer, currentRenderParams());
       toast.show('Copied ASCII frame to clipboard.');
     } catch {
       toast.show('Could not access clipboard.', 'error');
     }
   },
   onSavePng: () => {
-    const link = document.createElement('a');
-    link.download = 'ascii-portrait.png';
-    link.href = canvas.toDataURL('image/png');
-    link.click();
+    if (!currentSource) return;
+    const { w, h } = stageSize();
+    void exportOffscreenPng(currentSource, store.get(), w, h, clock, 1)
+      .then((dims) => toast.show(`Saved ${dims.width}×${dims.height} PNG.`))
+      .catch(() => toast.show('Could not save PNG.', 'error'));
+  },
+  onOpenExport: () => {
+    exportDialog.open();
   },
 });
 
@@ -331,7 +348,12 @@ function tick(ts: number): void {
   lastTs = ts;
 
   if (playing) {
-    clock += dt * store.get().motion;
+    const s = store.get();
+    if (s.loop) {
+      clock = (clock + dt) % s.loopSeconds;
+    } else {
+      clock += dt * s.motion;
+    }
     rippleAmp *= Math.pow(0.18, dt);
   }
 

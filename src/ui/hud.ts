@@ -1,6 +1,6 @@
 import { PRESETS, type PresetKey } from '../app/presets';
 import type { SettingsStore } from '../app/settings';
-import type { FitMode, RampKey, ThemeKey } from '../render/types';
+import type { FitMode, LoopSeconds, RampKey, ThemeKey } from '../render/types';
 
 export interface HudCallbacks {
   onFileSelected: (file: File) => void;
@@ -9,6 +9,7 @@ export interface HudCallbacks {
   onResetFrame: () => void;
   onCopyText: () => Promise<void>;
   onSavePng: () => void;
+  onOpenExport: () => void;
   onToggleGlow: (glow: boolean) => void;
 }
 
@@ -40,6 +41,8 @@ export function setupHud(
   const colsRange = stage.querySelector<HTMLInputElement>('#colsRange')!;
   const contrastRange = stage.querySelector<HTMLInputElement>('#contrastRange')!;
   const motionRange = stage.querySelector<HTMLInputElement>('#motionRange')!;
+  const loopBtn = stage.querySelector<HTMLButtonElement>('#loopBtn')!;
+  const loopSecondsSelect = stage.querySelector<HTMLSelectElement>('#loopSecondsSelect')!;
   const glowBtn = stage.querySelector<HTMLButtonElement>('#glowBtn')!;
   const invertBtn = stage.querySelector<HTMLButtonElement>('#invertBtn')!;
   const fitSelect = stage.querySelector<HTMLSelectElement>('#fitSelect')!;
@@ -47,6 +50,7 @@ export function setupHud(
   const resetFrameBtn = stage.querySelector<HTMLButtonElement>('#resetFrameBtn')!;
   const copyBtn = stage.querySelector<HTMLButtonElement>('#copyBtn')!;
   const saveBtn = stage.querySelector<HTMLButtonElement>('#saveBtn')!;
+  const openExportBtn = stage.querySelector<HTMLButtonElement>('#openExportBtn')!;
   const hideBtn = stage.querySelector<HTMLButtonElement>('#hideBtn')!;
   const sheetToggleBtn = stage.querySelector<HTMLButtonElement>('#sheetToggleBtn')!;
   const sheetToggleLabel = stage.querySelector<HTMLElement>('#sheetToggleLabel')!;
@@ -62,6 +66,11 @@ export function setupHud(
     colsRange.value = String(s.cols);
     contrastRange.value = String(s.contrast);
     motionRange.value = String(s.motion);
+    loopBtn.classList.toggle('active', s.loop);
+    loopBtn.textContent = s.loop ? 'Loop' : 'Classic';
+    loopBtn.setAttribute('aria-pressed', String(s.loop));
+    loopSecondsSelect.value = String(s.loopSeconds);
+    loopSecondsSelect.disabled = !s.loop;
     rampSelect.value = s.ramp;
     themeSelect.value = s.theme;
     fitSelect.value = s.fit;
@@ -127,6 +136,20 @@ export function setupHud(
     store.update({ motion: parseFloat(motionRange.value) });
   });
 
+  loopBtn.addEventListener('click', () => {
+    dismissHero();
+    const nextLoop = !store.get().loop;
+    store.update({
+      loop: nextLoop,
+      motion: nextLoop ? 1.0 : 1.15,
+    });
+  });
+
+  loopSecondsSelect.addEventListener('change', () => {
+    dismissHero();
+    store.update({ loopSeconds: Number(loopSecondsSelect.value) as LoopSeconds });
+  });
+
   fitSelect.addEventListener('change', () => {
     dismissHero();
     store.update({ fit: fitSelect.value as FitMode, panX: 0, panY: 0 });
@@ -172,6 +195,10 @@ export function setupHud(
 
   saveBtn.addEventListener('click', () => {
     callbacks.onSavePng();
+  });
+
+  openExportBtn.addEventListener('click', () => {
+    callbacks.onOpenExport();
   });
 
   // Mobile sheet expand/collapse & tabs

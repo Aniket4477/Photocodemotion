@@ -680,3 +680,112 @@ a {
     gap: 12px;
   }
 }
+
+/* Export dialog */
+.export-dialog {
+  margin: auto;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #0a0f22;
+  color: var(--text);
+  max-width: min(440px, calc(100vw - 24px));
+  width: 100%;
+  padding: 0;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+}
+
+.export-dialog::backdrop {
+  background: rgba(2, 4, 12, 0.76);
+  backdrop-filter: blur(4px);
+}
+
+.export-dialog-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+}
+
+.export-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.export-header h2 {
+  font-size: 18px;
+}
+
+.export-formats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.export-formats .tab-btn {
+  appearance: none;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 6px;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.export-formats .tab-btn.active {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.export-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.export-section[hidden] {
+  display: none;
+}
+
+.export-section .control {
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.export-section select {
+  min-width: 170px;
+  min-height: 36px;
+}
+
+.export-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.export-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.export-progress-wrap[hidden] {
+  display: none;
+}
+
+.export-progress-wrap progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent);
+}
+
+.export-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}

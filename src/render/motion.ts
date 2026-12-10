@@ -250,3 +250,57 @@ export function applyToneCurve(
 
   return Math.pow(lum, GAMMA_POST);
 }
+
+export interface MotionTerms {
+  readonly breathZoom: number;
+  readonly driftX: number;
+  readonly driftY: number;
+  readonly waveX: number;
+  readonly waveY: number;
+  readonly sweepAngleX: number;
+  readonly sweepAngleY: number;
+  readonly lightSweep: number;
+  readonly shimmer: number;
+}
+
+/**
+ * Evaluate every motion oscillator at time t for a single cell.
+ * Exposed cleanly for unit tests verifying exact periodicity: motionAt(0) === motionAt(T).
+ */
+export function motionAt(
+  t: number,
+  settings: Pick<Settings, 'motion' | 'loop' | 'loopSeconds'>,
+  pointer: { x: number; y: number },
+  vx: number,
+  vy: number,
+  col: number,
+  row: number,
+): MotionTerms {
+  const fm = computeFrameMotion(t, settings, pointer);
+  const sway = computeSwayWeight(vx - 0.5, vy - 0.5, fm.ampScale);
+  const lightSweep =
+    fm.ampScale > 0
+      ? Math.sin(
+          (vx * fm.sweepAngleX + vy * fm.sweepAngleY) * SWEEP_SPATIAL_FREQ -
+            fm.t * fm.sweepPhaseFreq,
+        ) *
+        SWEEP_AMP *
+        fm.ampScale
+      : 0;
+  const shimmer =
+    fm.ampScale > 0
+      ? Math.sin(fm.t * fm.shimmerFreq + hash2(col, row) * Math.PI * 2) * SHIMMER_AMP * fm.ampScale
+      : 0;
+
+  return {
+    breathZoom: fm.breathZoom,
+    driftX: fm.driftX,
+    driftY: fm.driftY,
+    waveX: computeWaveX(vx, vy, fm, sway),
+    waveY: computeWaveY(vx, vy, fm, sway),
+    sweepAngleX: fm.sweepAngleX,
+    sweepAngleY: fm.sweepAngleY,
+    lightSweep,
+    shimmer,
+  };
+}
