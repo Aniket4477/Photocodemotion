@@ -1,9 +1,12 @@
+import { PRESETS, type PresetKey } from '../app/presets';
 import type { SettingsStore } from '../app/settings';
-import type { RampKey } from '../render/types';
+import type { FitMode, RampKey, ThemeKey } from '../render/types';
 
 export interface HudCallbacks {
   onFileSelected: (file: File) => void;
   onTogglePlay: () => boolean;
+  onAutoTune: () => void;
+  onResetFrame: () => void;
   onCopyText: () => Promise<void>;
   onSavePng: () => void;
   onToggleGlow: (glow: boolean) => void;
@@ -14,28 +17,45 @@ export interface HudElements {
   showHint: HTMLButtonElement;
   playBtn: HTMLButtonElement;
   setPlaying: (playing: boolean) => void;
+  dismissHero: () => void;
 }
 
 export function setupHud(
-  root: HTMLElement,
+  stage: HTMLElement,
   canvas: HTMLCanvasElement,
   store: SettingsStore,
   callbacks: HudCallbacks,
 ): HudElements {
-  const hud = root.querySelector<HTMLElement>('#hud')!;
-  const showHint = root.querySelector<HTMLButtonElement>('#showHint')!;
-  const uploadBtn = root.querySelector<HTMLButtonElement>('#uploadBtn')!;
-  const fileInput = root.querySelector<HTMLInputElement>('#fileInput')!;
-  const playBtn = root.querySelector<HTMLButtonElement>('#playBtn')!;
-  const colsRange = root.querySelector<HTMLInputElement>('#colsRange')!;
-  const contrastRange = root.querySelector<HTMLInputElement>('#contrastRange')!;
-  const motionRange = root.querySelector<HTMLInputElement>('#motionRange')!;
-  const rampSelect = root.querySelector<HTMLSelectElement>('#rampSelect')!;
-  const glowBtn = root.querySelector<HTMLButtonElement>('#glowBtn')!;
-  const invertBtn = root.querySelector<HTMLButtonElement>('#invertBtn')!;
-  const copyBtn = root.querySelector<HTMLButtonElement>('#copyBtn')!;
-  const saveBtn = root.querySelector<HTMLButtonElement>('#saveBtn')!;
-  const hideBtn = root.querySelector<HTMLButtonElement>('#hideBtn')!;
+  const hud = stage.querySelector<HTMLElement>('#hud')!;
+  const heroCta = stage.querySelector<HTMLElement>('#heroCta')!;
+  const heroUploadBtn = stage.querySelector<HTMLButtonElement>('#heroUploadBtn')!;
+  const showHint = stage.querySelector<HTMLButtonElement>('#showHint')!;
+  const uploadBtn = stage.querySelector<HTMLButtonElement>('#uploadBtn')!;
+  const fileInput = stage.querySelector<HTMLInputElement>('#fileInput')!;
+  const playBtn = stage.querySelector<HTMLButtonElement>('#playBtn')!;
+  const autoBtn = stage.querySelector<HTMLButtonElement>('#autoBtn')!;
+  const presetSelect = stage.querySelector<HTMLSelectElement>('#presetSelect')!;
+  const themeSelect = stage.querySelector<HTMLSelectElement>('#themeSelect')!;
+  const rampSelect = stage.querySelector<HTMLSelectElement>('#rampSelect')!;
+  const colsRange = stage.querySelector<HTMLInputElement>('#colsRange')!;
+  const contrastRange = stage.querySelector<HTMLInputElement>('#contrastRange')!;
+  const motionRange = stage.querySelector<HTMLInputElement>('#motionRange')!;
+  const glowBtn = stage.querySelector<HTMLButtonElement>('#glowBtn')!;
+  const invertBtn = stage.querySelector<HTMLButtonElement>('#invertBtn')!;
+  const fitSelect = stage.querySelector<HTMLSelectElement>('#fitSelect')!;
+  const zoomRange = stage.querySelector<HTMLInputElement>('#zoomRange')!;
+  const resetFrameBtn = stage.querySelector<HTMLButtonElement>('#resetFrameBtn')!;
+  const copyBtn = stage.querySelector<HTMLButtonElement>('#copyBtn')!;
+  const saveBtn = stage.querySelector<HTMLButtonElement>('#saveBtn')!;
+  const hideBtn = stage.querySelector<HTMLButtonElement>('#hideBtn')!;
+  const sheetToggleBtn = stage.querySelector<HTMLButtonElement>('#sheetToggleBtn')!;
+  const sheetToggleLabel = stage.querySelector<HTMLElement>('#sheetToggleLabel')!;
+  const tabBtns = Array.from(stage.querySelectorAll<HTMLButtonElement>('.tab-btn'));
+  const panels = Array.from(stage.querySelectorAll<HTMLElement>('.hud-group'));
+
+  const dismissHero = (): void => {
+    heroCta.classList.add('dismissed');
+  };
 
   const syncFromSettings = (): void => {
     const s = store.get();
@@ -43,39 +63,87 @@ export function setupHud(
     contrastRange.value = String(s.contrast);
     motionRange.value = String(s.motion);
     rampSelect.value = s.ramp;
+    themeSelect.value = s.theme;
+    fitSelect.value = s.fit;
+    zoomRange.value = String(s.zoom);
     glowBtn.classList.toggle('active', s.glow);
     glowBtn.setAttribute('aria-pressed', String(s.glow));
     invertBtn.classList.toggle('active', s.invert);
     invertBtn.setAttribute('aria-pressed', String(s.invert));
+    canvas.classList.toggle('can-pan', s.zoom > 1 || s.fit === 'contain');
+    callbacks.onToggleGlow(s.glow);
   };
+
   syncFromSettings();
+  store.subscribe(syncFromSettings);
 
   uploadBtn.addEventListener('click', () => {
+    fileInput.click();
+  });
+  heroUploadBtn.addEventListener('click', () => {
     fileInput.click();
   });
 
   fileInput.addEventListener('change', () => {
     const file = fileInput.files?.[0];
     if (file) {
+      dismissHero();
       callbacks.onFileSelected(file);
       fileInput.value = '';
     }
   });
 
+  presetSelect.addEventListener('change', () => {
+    const key = presetSelect.value as PresetKey;
+    const preset = PRESETS.find((p) => p.key === key);
+    if (preset) {
+      dismissHero();
+      store.update(preset.patch);
+    }
+  });
+
+  themeSelect.addEventListener('change', () => {
+    dismissHero();
+    store.update({ theme: themeSelect.value as ThemeKey });
+  });
+
+  rampSelect.addEventListener('change', () => {
+    dismissHero();
+    store.update({ ramp: rampSelect.value as RampKey });
+  });
+
   colsRange.addEventListener('input', () => {
+    dismissHero();
     store.update({ cols: parseInt(colsRange.value, 10) });
   });
 
   contrastRange.addEventListener('input', () => {
+    dismissHero();
     store.update({ contrast: parseFloat(contrastRange.value) });
   });
 
   motionRange.addEventListener('input', () => {
+    dismissHero();
     store.update({ motion: parseFloat(motionRange.value) });
   });
 
-  rampSelect.addEventListener('change', () => {
-    store.update({ ramp: rampSelect.value as RampKey });
+  fitSelect.addEventListener('change', () => {
+    dismissHero();
+    store.update({ fit: fitSelect.value as FitMode, panX: 0, panY: 0 });
+  });
+
+  zoomRange.addEventListener('input', () => {
+    dismissHero();
+    store.update({ zoom: parseFloat(zoomRange.value) });
+  });
+
+  resetFrameBtn.addEventListener('click', () => {
+    callbacks.onResetFrame();
+  });
+
+  autoBtn.addEventListener('click', () => {
+    dismissHero();
+    callbacks.onAutoTune();
   });
 
   const setPlaying = (playing: boolean): void => {
@@ -89,15 +157,13 @@ export function setupHud(
   });
 
   glowBtn.addEventListener('click', () => {
-    const nextGlow = !store.get().glow;
-    store.update({ glow: nextGlow });
-    callbacks.onToggleGlow(nextGlow);
-    syncFromSettings();
+    dismissHero();
+    store.update({ glow: !store.get().glow });
   });
 
   invertBtn.addEventListener('click', () => {
+    dismissHero();
     store.update({ invert: !store.get().invert });
-    syncFromSettings();
   });
 
   copyBtn.addEventListener('click', () => {
@@ -108,15 +174,41 @@ export function setupHud(
     callbacks.onSavePng();
   });
 
-  let hudHidden = false;
-  const toggleHud = (): void => {
-    hudHidden = !hudHidden;
-    hud.classList.toggle('hidden', hudHidden);
-    showHint.classList.toggle('visible', hudHidden);
+  // Mobile sheet expand/collapse & tabs
+  sheetToggleBtn.addEventListener('click', () => {
+    const collapsed = hud.classList.toggle('collapsed');
+    sheetToggleBtn.setAttribute('aria-expanded', String(!collapsed));
+    sheetToggleLabel.textContent = collapsed ? 'Controls' : 'Close';
+  });
+
+  for (const btn of tabBtns) {
+    btn.addEventListener('click', () => {
+      const targetTab = btn.dataset.tab;
+      if (!targetTab) return;
+      for (const b of tabBtns) {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      }
+      for (const p of panels) {
+        p.classList.toggle('active', p.dataset.panel === targetTab);
+      }
+      if (hud.classList.contains('collapsed')) {
+        hud.classList.remove('collapsed');
+        sheetToggleBtn.setAttribute('aria-expanded', 'true');
+        sheetToggleLabel.textContent = 'Close';
+      }
+    });
+  }
+
+  let uiHidden = false;
+  const toggleUi = (): void => {
+    uiHidden = !uiHidden;
+    stage.classList.toggle('ui-hidden', uiHidden);
   };
 
-  hideBtn.addEventListener('click', toggleHud);
-  showHint.addEventListener('click', toggleHud);
+  hideBtn.addEventListener('click', toggleUi);
+  showHint.addEventListener('click', toggleUi);
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'h' || e.key === 'H') {
@@ -127,11 +219,11 @@ export function setupHud(
       ) {
         return;
       }
-      toggleHud();
+      toggleUi();
       return;
     }
 
-    // Fix #1: only intercept Space when focus is on body or canvas, never on buttons/sliders.
+    // Only intercept Space when focus is on body or canvas, never on buttons/sliders.
     if (e.key === ' ') {
       const active = document.activeElement;
       if (active === document.body || active === canvas || active === null) {
@@ -142,5 +234,5 @@ export function setupHud(
     }
   });
 
-  return { hud, showHint, playBtn, setPlaying };
+  return { hud, showHint, playBtn, setPlaying, dismissHero };
 }

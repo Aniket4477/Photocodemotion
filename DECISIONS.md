@@ -15,3 +15,9 @@ This file records defaults and engineering choices made while implementing the L
 - **On-demand text serialization**: `Canvas2DRenderer.toText()` computes ASCII lines only when requested (Copy Text / golden tests) instead of rebuilding a multi-kilobyte string every animation frame.
 - **Image loading & transparency**: Images decode via `createImageBitmap(file, { imageOrientation: 'from-image' })` (with an object-URL fallback that always revokes URLs) and are composited onto `#000000` before luminance extraction so transparent PNG areas become empty space.
 - **Keyboard ergonomics**: Spacebar only toggles Play/Pause when `document.activeElement` is `document.body` or the `<canvas>`, preventing accidental hijack when a button or slider is focused.
+
+## Phase 2: Product Shell
+
+- **Auto-tune heuristic**: `autoTuneFromSource` maps standard deviation of luminance (`stdLum`) around a 0.24 portrait baseline into a contrast multiplier clamped to `[0.6, 2.2]` (0.05 steps) and selects the light `paper` theme when `meanLum > 0.6` (otherwise `slate`).
+- **Touch scroll vs pan**: At `zoom === 1` in `cover` mode, `#asciiCanvas` uses `touch-action: pan-y` so mobile visitors can swipe down to the landing sections naturally while taps still trigger ripples; zooming in (`zoom > 1`) or selecting `contain` switches to `touch-action: none` for full 2D drag-panning and pinch-zoom.
+- **OG preview image**: `public/og-image.png` (1200×630) is captured directly from the live ASCII renderer at `t = 0`.

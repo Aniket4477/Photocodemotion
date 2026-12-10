@@ -3,80 +3,373 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Living ASCII Portrait</title>
+    <title>Living ASCII Portrait — Turn Any Photo into Moving Symbols</title>
+    <meta
+      name="description"
+      content="Drop in any photo and instantly turn it into a living, breathing ASCII symbol portrait you can tweak and export as PNG, TXT, looping MP4/WebM video, or GIF. Everything stays on your device."
+    />
+    <link rel="canonical" href="https://living-ascii.vercel.app/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://living-ascii.vercel.app/" />
+    <meta
+      property="og:title"
+      content="Living ASCII Portrait — Turn Any Photo into Moving Symbols"
+    />
+    <meta
+      property="og:description"
+      content="Drop in a photo, get a living ASCII portrait you can export as a seamlessly looping clip. 100% browser-based and private."
+    />
+    <meta property="og:image" content="https://living-ascii.vercel.app/og-image.png" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Living ASCII Portrait — Turn Any Photo into Moving Symbols"
+    />
+    <meta
+      name="twitter:description"
+      content="Turn any photo into a living ASCII portrait and export as PNG, TXT, looping video, or GIF. Photos never leave your device."
+    />
+    <meta name="twitter:image" content="https://living-ascii.vercel.app/og-image.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Living ASCII Portrait",
+        "url": "https://living-ascii.vercel.app/",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Any",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "description": "Browser-based living ASCII portrait generator with PNG, TXT, looping video, and GIF export. Photos never leave the user's device."
+      }
+    </script>
   </head>
   <body>
-    <canvas
-      id="asciiCanvas"
-      role="img"
-      aria-label="Animated ASCII portrait rendered from your photo"
-      tabindex="0"
-    ></canvas>
-    <div class="scanlines" id="scanlines" aria-hidden="true"></div>
-    <div class="drop-overlay" id="dropOverlay">Drop any image to animate in ASCII</div>
+    <section class="stage" aria-label="Living ASCII Portrait stage">
+      <canvas
+        id="asciiCanvas"
+        role="img"
+        aria-label="Animated ASCII portrait rendered from your photo"
+        tabindex="0"
+      ></canvas>
+      <div class="scanlines" id="scanlines" aria-hidden="true"></div>
+      <div class="drop-overlay" id="dropOverlay">Drop any image to animate in ASCII</div>
 
-    <div class="hud" id="hud" role="region" aria-label="Portrait controls">
-      <div class="upload-group">
-        <button class="btn" id="uploadBtn" type="button">Upload your photo</button>
-        <input id="fileInput" type="file" accept="image/*" hidden />
-        <span class="privacy-note">Your photo stays on your device</span>
+      <header class="stage-topbar" id="stageTopbar">
+        <a class="brand" href="#top" id="top">
+          <span class="brand-glyph" aria-hidden="true">@</span>
+          <span>Living ASCII Portrait</span>
+        </a>
+        <nav class="topbar-links" aria-label="Page sections">
+          <a href="#how-it-works">How it works</a>
+          <a href="#make-it-yours">Themes</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+      </header>
+
+      <div class="hero-cta" id="heroCta">
+        <h1 class="hero-title">Living ASCII Portrait</h1>
+        <p class="hero-subtitle">Drop in a photo, get a moving symbol portrait.</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" id="heroUploadBtn" type="button">
+            Upload your photo
+          </button>
+        </div>
+        <p class="privacy-note">Your photo stays on your device</p>
       </div>
 
-      <button class="btn" id="playBtn" type="button" aria-pressed="false">Pause</button>
+      <div class="hud collapsed" id="hud" role="region" aria-label="Portrait controls">
+        <div class="sheet-bar">
+          <button
+            class="sheet-handle"
+            id="sheetToggleBtn"
+            type="button"
+            aria-expanded="false"
+            aria-controls="hudBody"
+          >
+            <span class="sheet-pill" aria-hidden="true"></span>
+            <span id="sheetToggleLabel">Controls</span>
+          </button>
+          <div class="hud-quick">
+            <button class="btn" id="uploadBtn" type="button">Upload</button>
+            <button class="btn" id="playBtn" type="button" aria-pressed="false">Pause</button>
+            <button class="btn" id="autoBtn" type="button" title="Auto-tune contrast and theme">
+              Auto
+            </button>
+            <button
+              class="btn desktop-only"
+              id="hideBtn"
+              type="button"
+              title="Hide controls (or press H)"
+            >
+              Hide (H)
+            </button>
+          </div>
+        </div>
 
-      <label class="control">
-        Density
-        <input id="colsRange" type="range" min="70" max="190" value="132" />
-      </label>
+        <div class="hud-body" id="hudBody">
+          <div class="hud-tabs" role="tablist" aria-label="Control categories">
+            <button
+              class="tab-btn active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-tab="look"
+            >
+              Look
+            </button>
+            <button
+              class="tab-btn"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-tab="motion"
+            >
+              Motion
+            </button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="frame">
+              Frame
+            </button>
+            <button
+              class="tab-btn"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-tab="export"
+            >
+              Export
+            </button>
+          </div>
 
-      <label class="control">
-        Contrast
-        <input id="contrastRange" type="range" min="0.6" max="2.2" step="0.05" value="1.15" />
-      </label>
+          <div class="hud-panels">
+            <div class="hud-group active" data-panel="look">
+              <label class="control">
+                Preset
+                <select id="presetSelect">
+                  <option value="portrait">Portrait</option>
+                  <option value="high-contrast">High contrast</option>
+                  <option value="soft">Soft</option>
+                  <option value="retro">Retro terminal</option>
+                  <option value="detailed">Detailed</option>
+                </select>
+              </label>
 
-      <label class="control">
-        Motion
-        <input id="motionRange" type="range" min="0" max="2.5" step="0.05" value="1.15" />
-      </label>
+              <label class="control">
+                Theme
+                <select id="themeSelect">
+                  <option value="slate" selected>Slate</option>
+                  <option value="phosphor">Phosphor</option>
+                  <option value="amber">Amber</option>
+                  <option value="mono">Mono</option>
+                  <option value="paper">Paper</option>
+                </select>
+              </label>
 
-      <label class="control">
-        Symbols
-        <select id="rampSelect">
-          <option value="classic" selected>Classic ( .:-=+*#%@)</option>
-          <option value="smooth">Smooth ( .:-~=+*#%@)</option>
-          <option value="detailed">Detailed (68 chars)</option>
-          <option value="binary">Binary ( .:+01)</option>
-        </select>
-      </label>
+              <label class="control">
+                Symbols
+                <select id="rampSelect">
+                  <option value="classic" selected>Classic ( .:-=+*#%@)</option>
+                  <option value="smooth">Smooth ( .:-~=+*#%@)</option>
+                  <option value="detailed">Detailed (68 chars)</option>
+                  <option value="binary">Binary ( .:+01)</option>
+                </select>
+              </label>
 
-      <button
-        class="btn active"
-        id="glowBtn"
-        type="button"
-        aria-pressed="true"
-        title="Toggle phosphor glow"
-      >
-        Glow
-      </button>
-      <button
-        class="btn"
-        id="invertBtn"
-        type="button"
-        aria-pressed="false"
-        title="Invert brightness"
-      >
-        Invert
-      </button>
-      <button class="btn" id="copyBtn" type="button" title="Copy current ASCII frame">
-        Copy Text
-      </button>
-      <button class="btn" id="saveBtn" type="button" title="Download PNG snapshot">Save PNG</button>
-      <button class="btn" id="hideBtn" type="button" title="Hide controls (or press H)">
-        Hide (H)
-      </button>
-    </div>
+              <label class="control">
+                Density
+                <input id="colsRange" type="range" min="70" max="190" value="132" />
+              </label>
 
-    <button class="show-hint" id="showHint" type="button">Show Controls (H)</button>
+              <label class="control">
+                Contrast
+                <input
+                  id="contrastRange"
+                  type="range"
+                  min="0.6"
+                  max="2.2"
+                  step="0.05"
+                  value="1.15"
+                />
+              </label>
+
+              <button
+                class="btn active"
+                id="glowBtn"
+                type="button"
+                aria-pressed="true"
+                title="Toggle phosphor glow"
+              >
+                Glow
+              </button>
+              <button
+                class="btn"
+                id="invertBtn"
+                type="button"
+                aria-pressed="false"
+                title="Invert brightness"
+              >
+                Invert
+              </button>
+            </div>
+
+            <div class="hud-group" data-panel="motion">
+              <label class="control">
+                Motion
+                <input id="motionRange" type="range" min="0" max="2.5" step="0.05" value="1.15" />
+              </label>
+            </div>
+
+            <div class="hud-group" data-panel="frame">
+              <label class="control">
+                Fit
+                <select id="fitSelect">
+                  <option value="cover" selected>Cover</option>
+                  <option value="contain">Contain</option>
+                </select>
+              </label>
+
+              <label class="control">
+                Zoom
+                <input id="zoomRange" type="range" min="1" max="3" step="0.05" value="1" />
+              </label>
+
+              <button class="btn" id="resetFrameBtn" type="button">Reset</button>
+            </div>
+
+            <div class="hud-group" data-panel="export">
+              <button class="btn" id="copyBtn" type="button" title="Copy current ASCII frame">
+                Copy Text
+              </button>
+              <button class="btn" id="saveBtn" type="button" title="Download PNG snapshot">
+                Save PNG
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <input id="fileInput" type="file" accept="image/*" hidden />
+      </div>
+
+      <button class="show-hint" id="showHint" type="button">Show Controls (H)</button>
+    </section>
+
+    <main class="landing">
+      <section class="landing-section" id="how-it-works">
+        <div class="container">
+          <h2>How it works</h2>
+          <div class="steps-grid">
+            <article class="card">
+              <span class="step-num">01</span>
+              <h3>Drop in a photo</h3>
+              <p>
+                Pick a photo from your device, drag and drop it onto the stage, or paste from your
+                clipboard with Ctrl/Cmd+V.
+              </p>
+            </article>
+            <article class="card">
+              <span class="step-num">02</span>
+              <h3>Shape the look</h3>
+              <p>
+                Dial in density, contrast, symbol ramps, themes, and zoom — or click Auto to tune
+                brightness and theme in one click.
+              </p>
+            </article>
+            <article class="card">
+              <span class="step-num">03</span>
+              <h3>Save or share</h3>
+              <p>
+                Copy clean monospace ASCII text, save a sharp offscreen PNG, or export a seamlessly
+                looping clip.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="landing-section" id="make-it-yours">
+        <div class="container">
+          <h2>Make it yours</h2>
+          <p class="section-lead">
+            Every preview below is generated live from the same renderer. Click any style to apply
+            it to the stage.
+          </p>
+
+          <h3>Themes</h3>
+          <div class="preview-grid" id="themePreviews"></div>
+
+          <h3>Symbol sets</h3>
+          <div class="preview-grid" id="rampPreviews"></div>
+        </div>
+      </section>
+
+      <section class="landing-section" id="private-by-design">
+        <div class="container">
+          <div class="privacy-banner">
+            <h2>Private by design</h2>
+            <p>
+              Your photo never leaves your device. Decoding, auto-levelling, edge enhancement, and
+              animation happen completely inside your browser — no backend, no uploads, no accounts,
+              and no tracking scripts.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="landing-section" id="faq">
+        <div class="container">
+          <h2>FAQ</h2>
+          <div class="faq-list">
+            <article class="faq-item">
+              <h3>Which image formats are supported?</h3>
+              <p>
+                JPEG, PNG (including transparent backgrounds), WebP, AVIF, and the first frame of
+                GIFs up to 25 MB. Most browsers cannot decode HEIC/HEIF directly — export those as
+                JPEG or PNG first.
+              </p>
+            </article>
+            <article class="faq-item">
+              <h3>Does it work on phones?</h3>
+              <p>
+                Yes. On mobile, controls tuck into a compact bottom sheet, taps trigger ripples,
+                pinches zoom in, and dragging pans around your portrait.
+              </p>
+            </article>
+            <article class="faq-item">
+              <h3>How do I share what I made?</h3>
+              <p>
+                Use Copy Text for plain monospace ASCII, Save PNG for crisp high-resolution stills,
+                or export a looping video or GIF directly from the Export tab.
+              </p>
+            </article>
+            <article class="faq-item">
+              <h3>How does the seamless loop work?</h3>
+              <p>
+                Every breathing, drift, wave, light-sweep, and shimmer oscillator snaps to an exact
+                harmonic of the loop length so the final frame flows seamlessly back into the first.
+              </p>
+            </article>
+            <article class="faq-item">
+              <h3>Is it free?</h3>
+              <p>Yes, completely free with no watermarks, no sign-ups, and no server processing.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>Living ASCII Portrait — 100% client-side ASCII motion studio</span>
+        <a href="#top">Back to top</a>
+      </div>
+    </footer>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
