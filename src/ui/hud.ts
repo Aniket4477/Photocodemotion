@@ -253,7 +253,7 @@ export function setupHud(
     // Only intercept Space when focus is on body or canvas, never on buttons/sliders.
     if (e.key === ' ') {
       const active = document.activeElement;
-      if (active === document.body || active === canvas || active === null) {
+      if (active === document.body || active?.id === 'asciiCanvas' || active === null) {
         e.preventDefault();
         const playing = callbacks.onTogglePlay();
         setPlaying(playing);

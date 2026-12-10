@@ -1,6 +1,11 @@
 import { sampleSource } from '../image/prepareSource';
 import {
-  FONT_STACK,
+  buildGlyphAlphaAtlas,
+  buildThemeBlendTable,
+  type GlyphAlphaAtlas,
+  type ThemeBlendTable,
+} from './glyphAtlas';
+import {
   RIPPLE_DECAY,
   RIPPLE_DISPLACE_SCALE,
   RIPPLE_MIN_AMP,
@@ -15,6 +20,7 @@ import {
   computeWaveY,
 } from './motion';
 import { RAMPS, mapToRampIndex } from './ramps';
+import { renderAsciiText } from './textRenderer';
 import { THEMES, mapToShadeIndex } from './themes';
 import type { PreparedSource, RenderParams, Renderer } from './types';
 
@@ -25,6 +31,19 @@ export class Canvas2DRenderer implements Renderer {
   private viewW = 1280;
   private viewH = 720;
   private dpr = 1;
+
+  private atlas: GlyphAlphaAtlas | null = null;
+  private atlasKey = '';
+  private blendTable: ThemeBlendTable | null = null;
+  private blendThemeKey = '';
+
+  private frameImageData: ImageData | null = null;
+  private framePixels: Uint32Array | null = null;
+
+  private baseCanvas: HTMLCanvasElement | null = null;
+  private baseCtx: CanvasRenderingContext2D | null = null;
+  private glowCanvas: HTMLCanvasElement | null = null;
+  private glowCtx: CanvasRenderingContext2D | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -43,84 +62,86 @@ export class Canvas2DRenderer implements Renderer {
     this.dpr = Math.min(dpr || 1, 2);
     this.viewW = Math.max(1, cssWidth);
     this.viewH = Math.max(1, cssHeight);
-    this.canvas.width = Math.floor(this.viewW * this.dpr);
-    this.canvas.height = Math.floor(this.viewH * this.dpr);
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const pw = Math.max(1, Math.floor(this.viewW * this.dpr));
+    const ph = Math.max(1, Math.floor(this.viewH * this.dpr));
+    this.canvas.width = pw;
+    this.canvas.height = ph;
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    this.frameImageData = this.ctx.createImageData(pw, ph);
+    this.framePixels = new Uint32Array(this.frameImageData.data.buffer);
   }
 
-  private evaluateCell(
-    c: number,
-    r: number,
-    cols: number,
-    rows: number,
-    src: PreparedSource,
-    mapScaleX: number,
-    mapScaleY: number,
-    fm: ReturnType<typeof computeFrameMotion>,
+  private ensureAtlas(
     p: RenderParams,
-    ramp: string,
-  ): { ch: string; shadeIdx: number } {
-    const vx = (c + 0.5) / cols;
-    const vy = (r + 0.5) / rows;
-    const dxCenter = vx - 0.5;
-    const dyCenter = vy - 0.5;
-
-    const swayWeight = computeSwayWeight(dxCenter, dyCenter, fm.ampScale);
-    const waveX = computeWaveX(vx, vy, fm, swayWeight);
-    const waveY = computeWaveY(vx, vy, fm, swayWeight);
-
-    let ripDx = 0;
-    let ripDy = 0;
-    const ripple = p.ripple;
-    if (ripple && ripple.amp > RIPPLE_MIN_AMP) {
-      const rx = vx - ripple.x;
-      const ry = vy - ripple.y;
-      const rDist = Math.hypot(rx, ry) + 0.001;
-      const pulse =
-        Math.sin(rDist * RIPPLE_SPATIAL_FREQ - p.t * RIPPLE_TIME_FREQ) *
-        Math.exp(-rDist * RIPPLE_DECAY) *
-        ripple.amp;
-      ripDx = (rx / rDist) * pulse * RIPPLE_DISPLACE_SCALE;
-      ripDy = (ry / rDist) * pulse * RIPPLE_DISPLACE_SCALE;
+    charW: number,
+    charH: number,
+    fontSize: number,
+  ): GlyphAlphaAtlas {
+    const key = `${p.settings.ramp}|${p.settings.cols}|${this.viewW}|${this.dpr}`;
+    if (!this.atlas || this.atlasKey !== key) {
+      this.atlas = buildGlyphAlphaAtlas(p.settings.ramp, charW, charH, fontSize, this.dpr);
+      this.atlasKey = key;
     }
+    return this.atlas;
+  }
 
-    const zoom = Math.max(1, p.settings.zoom);
-    const sx =
-      0.5 +
-      (dxCenter * mapScaleX) / (fm.breathZoom * zoom) +
-      p.settings.panX +
-      fm.driftX +
-      waveX +
-      ripDx;
-    const sy =
-      0.5 +
-      (dyCenter * mapScaleY) / (fm.breathZoom * zoom) +
-      p.settings.panY +
-      fm.driftY +
-      waveY +
-      ripDy;
+  private ensureBlendTable(p: RenderParams): ThemeBlendTable {
+    if (!this.blendTable || this.blendThemeKey !== p.settings.theme) {
+      this.blendTable = buildThemeBlendTable(p.settings.theme);
+      this.blendThemeKey = p.settings.theme;
+    }
+    return this.blendTable;
+  }
 
-    const rawLum =
-      p.settings.fit === 'contain' && (sx < 0 || sx > 1 || sy < 0 || sy > 1)
-        ? 0
-        : sampleSource(src, sx, sy);
-
-    const shaped = applyToneCurve(rawLum, p.settings.contrast, vx, vy, c, r, fm, p.settings.invert);
-
-    const charIdx = mapToRampIndex(shaped, ramp.length);
-    const ch = ramp[charIdx] ?? ' ';
-    const shadeIdx = mapToShadeIndex(shaped);
-    return { ch, shadeIdx };
+  private ensureGlowBuffers(
+    pw: number,
+    ph: number,
+  ): {
+    baseCanvas: HTMLCanvasElement;
+    baseCtx: CanvasRenderingContext2D;
+    glowCanvas: HTMLCanvasElement;
+    glowCtx: CanvasRenderingContext2D;
+  } {
+    if (!this.baseCanvas || !this.baseCtx) {
+      this.baseCanvas = document.createElement('canvas');
+      this.baseCtx = this.baseCanvas.getContext('2d', { alpha: false })!;
+    }
+    if (!this.glowCanvas || !this.glowCtx) {
+      this.glowCanvas = document.createElement('canvas');
+      this.glowCtx = this.glowCanvas.getContext('2d', { alpha: false })!;
+    }
+    if (this.baseCanvas.width !== pw || this.baseCanvas.height !== ph) {
+      this.baseCanvas.width = pw;
+      this.baseCanvas.height = ph;
+      this.glowCanvas.width = Math.max(1, pw >> 3);
+      this.glowCanvas.height = Math.max(1, ph >> 3);
+    }
+    return {
+      baseCanvas: this.baseCanvas,
+      baseCtx: this.baseCtx,
+      glowCanvas: this.glowCanvas,
+      glowCtx: this.glowCtx,
+    };
   }
 
   render(p: RenderParams): void {
+    const pw = this.canvas.width;
+    const ph = this.canvas.height;
     const theme = THEMES[p.settings.theme];
-    this.ctx.fillStyle = theme.background;
-    this.ctx.fillRect(0, 0, this.viewW, this.viewH);
 
-    if (!this.source) return;
+    if (!this.source || !this.frameImageData || !this.framePixels) {
+      this.ctx.fillStyle = theme.background;
+      this.ctx.fillRect(0, 0, pw, ph);
+      return;
+    }
 
     const grid = computeGrid(this.viewW, this.viewH, p.settings.cols);
+    const atlas = this.ensureAtlas(p, grid.charW, grid.charH, grid.fontSize);
+    const blend = this.ensureBlendTable(p);
+    const pixels = this.framePixels;
+    pixels.fill(blend.bgPacked);
+
     const ramp = RAMPS[p.settings.ramp];
     const { mapScaleX, mapScaleY } = computeAspectScale(
       this.source.width,
@@ -130,78 +151,140 @@ export class Canvas2DRenderer implements Renderer {
       p.settings.fit,
     );
     const fm = computeFrameMotion(p.t, p.settings, p.pointer);
+    const zoom = Math.max(1, p.settings.zoom);
+    const ripple = p.ripple;
+    const hasRipple = Boolean(ripple && ripple.amp > RIPPLE_MIN_AMP);
 
-    this.ctx.font = `600 ${grid.fontSize.toFixed(1)}px ${FONT_STACK}`;
-    this.ctx.textBaseline = 'top';
-    this.ctx.textAlign = 'left';
-
-    if (p.settings.glow) {
-      this.ctx.shadowColor = theme.glowColor;
-      this.ctx.shadowBlur = Math.max(2, grid.charW * 0.65);
-    } else {
-      this.ctx.shadowBlur = 0;
-    }
+    const strideW = atlas.strideW;
+    const strideH = atlas.strideH;
+    const pad = atlas.pad;
+    const cellArea = atlas.cellArea;
+    const alphas = atlas.alphas;
+    const lut = blend.lut;
+    const bgPacked = blend.bgPacked;
+    const charStepX = grid.charW * this.dpr;
+    const charStepY = grid.charH * this.dpr;
+    const yStartPx = grid.yOffset * this.dpr;
 
     for (let r = 0; r < grid.rows; r++) {
-      const py = grid.yOffset + r * grid.charH;
+      const vy = (r + 0.5) / grid.rows;
+      const dyCenter = vy - 0.5;
+      const dstY0 = Math.round(yStartPx + r * charStepY) - pad;
+      const gyStart = dstY0 < 0 ? -dstY0 : 0;
+      const gyEnd = dstY0 + strideH > ph ? ph - dstY0 : strideH;
+      if (gyEnd <= gyStart) continue;
+
       for (let c = 0; c < grid.cols; c++) {
-        const { ch, shadeIdx } = this.evaluateCell(
+        const vx = (c + 0.5) / grid.cols;
+        const dxCenter = vx - 0.5;
+
+        const swayWeight = computeSwayWeight(dxCenter, dyCenter, fm.ampScale);
+        const waveX = computeWaveX(vx, vy, fm, swayWeight);
+        const waveY = computeWaveY(vx, vy, fm, swayWeight);
+
+        let ripDx = 0;
+        let ripDy = 0;
+        if (hasRipple && ripple) {
+          const rx = vx - ripple.x;
+          const ry = vy - ripple.y;
+          const rDist = Math.hypot(rx, ry) + 0.001;
+          const pulse =
+            Math.sin(rDist * RIPPLE_SPATIAL_FREQ - p.t * RIPPLE_TIME_FREQ) *
+            Math.exp(-rDist * RIPPLE_DECAY) *
+            ripple.amp;
+          ripDx = (rx / rDist) * pulse * RIPPLE_DISPLACE_SCALE;
+          ripDy = (ry / rDist) * pulse * RIPPLE_DISPLACE_SCALE;
+        }
+
+        const sx =
+          0.5 +
+          (dxCenter * mapScaleX) / (fm.breathZoom * zoom) +
+          p.settings.panX +
+          fm.driftX +
+          waveX +
+          ripDx;
+        const sy =
+          0.5 +
+          (dyCenter * mapScaleY) / (fm.breathZoom * zoom) +
+          p.settings.panY +
+          fm.driftY +
+          waveY +
+          ripDy;
+
+        const rawLum =
+          p.settings.fit === 'contain' && (sx < 0 || sx > 1 || sy < 0 || sy > 1)
+            ? 0
+            : sampleSource(this.source, sx, sy);
+
+        const shaped = applyToneCurve(
+          rawLum,
+          p.settings.contrast,
+          vx,
+          vy,
           c,
           r,
-          grid.cols,
-          grid.rows,
-          this.source,
-          mapScaleX,
-          mapScaleY,
           fm,
-          p,
-          ramp,
+          p.settings.invert,
         );
-        if (ch !== ' ') {
-          this.ctx.fillStyle = theme.colors[shadeIdx] ?? theme.colors[0] ?? '#ffffff';
-          this.ctx.fillText(ch, c * grid.charW, py);
+
+        const charIdx = mapToRampIndex(shaped, ramp.length);
+        if ((ramp[charIdx] ?? ' ') === ' ') continue;
+
+        const dstX0 = Math.round(c * charStepX) - pad;
+        const gxStart = dstX0 < 0 ? -dstX0 : 0;
+        const gxEnd = dstX0 + strideW > pw ? pw - dstX0 : strideW;
+        if (gxEnd <= gxStart) continue;
+
+        const shadeBase = mapToShadeIndex(shaped) << 8;
+        const glyphBase = charIdx * cellArea;
+
+        for (let gy = gyStart; gy < gyEnd; gy++) {
+          const dstRow = (dstY0 + gy) * pw + dstX0;
+          const srcRow = glyphBase + gy * strideW;
+          for (let gx = gxStart; gx < gxEnd; gx++) {
+            const a = alphas[srcRow + gx] ?? 0;
+            if (a > 0) {
+              const idx = dstRow + gx;
+              const existing = pixels[idx] ?? bgPacked;
+              if (existing === bgPacked || a === 255) {
+                pixels[idx] = lut[shadeBase | a] ?? bgPacked;
+              } else {
+                const fg = lut[shadeBase | 255] ?? bgPacked;
+                const invA = 255 - a;
+                const rOut = (((existing & 255) * invA + (fg & 255) * a + 127) / 255) | 0;
+                const gOut =
+                  ((((existing >> 8) & 255) * invA + ((fg >> 8) & 255) * a + 127) / 255) | 0;
+                const bOut =
+                  ((((existing >> 16) & 255) * invA + ((fg >> 16) & 255) * a + 127) / 255) | 0;
+                pixels[idx] = ((255 << 24) | (bOut << 16) | (gOut << 8) | rOut) >>> 0;
+              }
+            }
+          }
         }
       }
     }
 
-    this.ctx.shadowBlur = 0;
+    if (!p.settings.glow) {
+      this.ctx.putImageData(this.frameImageData, 0, 0);
+      return;
+    }
+
+    // Single cheap 1/8-res blur composite for smooth phosphor halo without per-cell shadowBlur
+    const { baseCanvas, baseCtx, glowCanvas, glowCtx } = this.ensureGlowBuffers(pw, ph);
+    baseCtx.putImageData(this.frameImageData, 0, 0);
+    this.ctx.globalCompositeOperation = 'source-over';
+    this.ctx.globalAlpha = 1;
+    this.ctx.drawImage(baseCanvas, 0, 0);
+
+    glowCtx.drawImage(baseCanvas, 0, 0, glowCanvas.width, glowCanvas.height);
+    this.ctx.globalCompositeOperation = blend.isLight ? 'multiply' : 'lighter';
+    this.ctx.globalAlpha = blend.isLight ? 0.1 : 0.1;
+    this.ctx.drawImage(glowCanvas, 0, 0, pw, ph);
+    this.ctx.globalAlpha = 1;
+    this.ctx.globalCompositeOperation = 'source-over';
   }
 
   toText(p: RenderParams): string {
-    if (!this.source) return '';
-
-    const grid = computeGrid(this.viewW, this.viewH, p.settings.cols);
-    const ramp = RAMPS[p.settings.ramp];
-    const { mapScaleX, mapScaleY } = computeAspectScale(
-      this.source.width,
-      this.source.height,
-      this.viewW,
-      this.viewH,
-      p.settings.fit,
-    );
-    const fm = computeFrameMotion(p.t, p.settings, p.pointer);
-
-    const lines: string[] = new Array(grid.rows);
-    for (let r = 0; r < grid.rows; r++) {
-      let rowChars = '';
-      for (let c = 0; c < grid.cols; c++) {
-        const { ch } = this.evaluateCell(
-          c,
-          r,
-          grid.cols,
-          grid.rows,
-          this.source,
-          mapScaleX,
-          mapScaleY,
-          fm,
-          p,
-          ramp,
-        );
-        rowChars += ch;
-      }
-      lines[r] = rowChars;
-    }
-
-    return lines.join('\n');
+    return renderAsciiText(this.source, this.viewW, this.viewH, p);
   }
 }

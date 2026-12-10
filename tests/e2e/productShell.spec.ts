@@ -32,11 +32,15 @@ test('desktop shell: upload fixture, previews, presets, auto, pan/zoom, same-ori
   await page.setInputFiles('#fileInput', path.resolve(process.cwd(), 'public/demo/photo.jpg'));
   await expect(page.locator('#heroCta')).toHaveClass(/dismissed/);
 
-  // Assert canvas has >5% non-background pixels
+  // Assert canvas has >5% non-background pixels (works for both WebGL2 and Canvas2D)
   const nonBgRatio = await page.evaluate(() => {
     const c = document.getElementById('asciiCanvas') as HTMLCanvasElement;
-    const ctx = c.getContext('2d')!;
-    const { data } = ctx.getImageData(0, 0, c.width, c.height);
+    const tmp = document.createElement('canvas');
+    tmp.width = c.width;
+    tmp.height = c.height;
+    const ctx = tmp.getContext('2d')!;
+    ctx.drawImage(c, 0, 0);
+    const { data } = ctx.getImageData(0, 0, tmp.width, tmp.height);
     let nonBg = 0;
     const total = c.width * c.height;
     for (let i = 0; i < data.length; i += 4) {
