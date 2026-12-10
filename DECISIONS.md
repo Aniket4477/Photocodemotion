@@ -34,3 +34,9 @@ This file records defaults and engineering choices made while implementing the L
 - **WebGL2 renderer (`render/webgl.ts`)**: Evaluates all cell-centre motion, bilinear sampling, edge detail, and tone-curve math in the fragment shader against a monochrome glyph-strip texture, with an optional second-pass FBO glow. Automatically falls back to `Canvas2DRenderer` on unavailable WebGL2 or `webglcontextlost` without reloading the page. Both renderers share `renderAsciiText` (`render/textRenderer.ts`) so text output is identical.
 - **Performance governor (`render/governor.ts`)**: Tracks the median of the last 60 frame render times. Above 22 ms: turns glow off, steps columns down by 10 to 70, then caps at 30 fps; recovers one step when median stays under 10 ms for 5 seconds, never exceeding the visitor's slider ceiling.
 - **Playwright workers**: Configured `workers: 1` in `playwright.config.ts` so the 190-column 60 fps timing assertion is not starved by concurrent video/GIF encoding workers.
+
+## Phase 5: Launch
+
+- **Static Vercel config (`vercel.json`)**: Pure static output (`dist/`) with immutable caching on `/assets/*`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`. No serverless functions or analytics are configured.
+- **Demo photo replacement**: Controlled by a single `DEMO_PHOTO` constant in `src/main.ts` pointing to `/demo/photo.jpg`.
+- **Browser matrix**: Automated Playwright QA ran on Chromium 159 (desktop `1440×900`, `1280×720`, and mobile `390×844` with `prefers-reduced-motion`). Firefox, Safari, iOS Safari, and Android Chrome support is documented in `README.md` based on runtime `VideoEncoder.isConfigSupported` / `MediaRecorder.isTypeSupported` feature detection and marked as not executed on physical hardware locally.
