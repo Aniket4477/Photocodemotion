@@ -1,0 +1,237 @@
+:root {
+  --bg: #04050e;
+  --panel: rgba(8, 11, 24, 0.78);
+  --border: rgba(180, 198, 255, 0.16);
+  --text: #e6ecff;
+  --muted: #a6b0cc;
+  --accent: #9bb4ff;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+#asciiCanvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  cursor: grab;
+  outline: none;
+}
+
+#asciiCanvas:active {
+  cursor: grabbing;
+}
+
+#asciiCanvas:focus-visible,
+.btn:focus-visible,
+.control input:focus-visible,
+.control select:focus-visible,
+.show-hint:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.scanlines {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0) 0px,
+    rgba(255, 255, 255, 0) 2px,
+    rgba(0, 0, 0, 0.16) 3px,
+    rgba(0, 0, 0, 0.16) 4px
+  );
+  opacity: 0.45;
+  transition: opacity 0.25s ease;
+}
+
+.hud {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  max-width: calc(100vw - 24px);
+  background: var(--panel);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+  z-index: 10;
+}
+
+.hud.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(16px);
+}
+
+.upload-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.privacy-note {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  background: rgba(155, 180, 255, 0.14);
+  border-color: rgba(155, 180, 255, 0.4);
+}
+
+.btn.active {
+  background: rgba(155, 180, 255, 0.22);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.control input[type='range'] {
+  width: 74px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.control select {
+  background: rgba(10, 14, 30, 0.94);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.show-hint {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: var(--muted);
+  background: rgba(8, 11, 24, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  z-index: 11;
+}
+
+.show-hint.visible {
+  opacity: 0.9;
+  pointer-events: auto;
+}
+
+.show-hint:hover {
+  opacity: 1;
+  color: var(--text);
+}
+
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 14, 0.84);
+  border: 2px dashed var(--accent);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.drop-overlay.active {
+  display: flex;
+}
+
+.toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-12px);
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: rgba(12, 16, 34, 0.92);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+  z-index: 30;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+}
+
+.toast[data-kind='error'] {
+  border-color: rgba(255, 120, 120, 0.55);
+  color: #ffd7d7;
+}
+
+.toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}

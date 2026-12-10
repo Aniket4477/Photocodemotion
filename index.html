@@ -6,7 +6,78 @@
     <title>Living ASCII Portrait</title>
   </head>
   <body>
-    <div id="app"></div>
+    <canvas
+      id="asciiCanvas"
+      role="img"
+      aria-label="Animated ASCII portrait rendered from your photo"
+      tabindex="0"
+    ></canvas>
+    <div class="scanlines" id="scanlines" aria-hidden="true"></div>
+    <div class="drop-overlay" id="dropOverlay">Drop any image to animate in ASCII</div>
+
+    <div class="hud" id="hud" role="region" aria-label="Portrait controls">
+      <div class="upload-group">
+        <button class="btn" id="uploadBtn" type="button">Upload your photo</button>
+        <input id="fileInput" type="file" accept="image/*" hidden />
+        <span class="privacy-note">Your photo stays on your device</span>
+      </div>
+
+      <button class="btn" id="playBtn" type="button" aria-pressed="false">Pause</button>
+
+      <label class="control">
+        Density
+        <input id="colsRange" type="range" min="70" max="190" value="132" />
+      </label>
+
+      <label class="control">
+        Contrast
+        <input id="contrastRange" type="range" min="0.6" max="2.2" step="0.05" value="1.15" />
+      </label>
+
+      <label class="control">
+        Motion
+        <input id="motionRange" type="range" min="0" max="2.5" step="0.05" value="1.15" />
+      </label>
+
+      <label class="control">
+        Symbols
+        <select id="rampSelect">
+          <option value="classic" selected>Classic ( .:-=+*#%@)</option>
+          <option value="smooth">Smooth ( .:-~=+*#%@)</option>
+          <option value="detailed">Detailed (68 chars)</option>
+          <option value="binary">Binary ( .:+01)</option>
+        </select>
+      </label>
+
+      <button
+        class="btn active"
+        id="glowBtn"
+        type="button"
+        aria-pressed="true"
+        title="Toggle phosphor glow"
+      >
+        Glow
+      </button>
+      <button
+        class="btn"
+        id="invertBtn"
+        type="button"
+        aria-pressed="false"
+        title="Invert brightness"
+      >
+        Invert
+      </button>
+      <button class="btn" id="copyBtn" type="button" title="Copy current ASCII frame">
+        Copy Text
+      </button>
+      <button class="btn" id="saveBtn" type="button" title="Download PNG snapshot">Save PNG</button>
+      <button class="btn" id="hideBtn" type="button" title="Hide controls (or press H)">
+        Hide (H)
+      </button>
+    </div>
+
+    <button class="show-hint" id="showHint" type="button">Show Controls (H)</button>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
