@@ -31,9 +31,15 @@ let activeCanvas: HTMLCanvasElement = initialCanvasEl;
 const scanlines: HTMLElement = scanlinesEl;
 const dropOverlay: HTMLElement = dropOverlayEl;
 
-const params = new URLSearchParams(window.location.search);
-const isDeterministicTest = params.get('paused') === '1';
-const forcedRenderer = params.get('renderer');
+const isLoopbackHost =
+  window.location.hostname === '127.0.0.1' ||
+  window.location.hostname === 'localhost' ||
+  window.location.hostname === '[::1]';
+const allowTestHooks = import.meta.env.DEV || isLoopbackHost;
+
+const params = allowTestHooks ? new URLSearchParams(window.location.search) : null;
+const isDeterministicTest = params?.get('paused') === '1';
+const forcedRenderer = params?.get('renderer') ?? null;
 
 const defaultSettings = getDefaultSettings(window.innerWidth);
 const initialSettings = isDeterministicTest
@@ -498,28 +504,31 @@ declare global {
   }
 }
 
-window.__livingAscii = {
-  toTextAt: (t: number) =>
-    renderer.toText({
-      t,
-      settings: store.get(),
-      pointer: { x: 0, y: 0 },
-    }),
-  renderAt: (t: number) => {
-    playing = false;
-    clock = t;
-    pointerX = 0;
-    pointerY = 0;
-    rippleAmp = 0;
-    hud.setPlaying(false);
-    renderer.render({
-      t,
-      settings: store.get(),
-      pointer: { x: 0, y: 0 },
-    });
-  },
-  getRendererKind: () => rendererKind,
-  simulateContextLoss: () => {
-    switchToCanvas2D('Switched to Canvas 2D after WebGL context loss.');
-  },
-};
+if (allowTestHooks) {
+  window.__livingAscii = {
+    toTextAt: (t: number) =>
+      renderer.toText({
+        t,
+        settings: store.get(),
+        pointer: { x: 0, y: 0 },
+      }),
+    renderAt: (t: number) => {
+      playing = false;
+      needsRender = false;
+      clock = t;
+      pointerX = 0;
+      pointerY = 0;
+      rippleAmp = 0;
+      hud.setPlaying(false);
+      renderer.render({
+        t,
+        settings: store.get(),
+        pointer: { x: 0, y: 0 },
+      });
+    },
+    getRendererKind: () => rendererKind,
+    simulateContextLoss: () => {
+      switchToCanvas2D('Switched to Canvas 2D after WebGL context loss.');
+    },
+  };
+}

@@ -1,6 +1,50 @@
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Dependencies
 node_modules/
+
+# Build outputs
 dist/
+build/
+.next/
+out/
+
+# Deployment
+.vercel/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Cache & test artifacts
+.cache/
+.turbo/
+coverage/
 playwright-report/
 test-results/
+
+# Local databases and backups
+*.sqlite
+*.sqlite3
+*.db
+*.bak
+*.dump
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# IDE
+.vscode/
+.idea/
+
+# OS
 .DS_Store
 Thumbs.db

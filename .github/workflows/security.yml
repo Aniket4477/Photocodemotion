@@ -1,0 +1,53 @@
+name: Security & Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  security-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify no secret or env files are tracked
+        run: |
+          if git ls-files | grep -E '(^|/)(\.env($|\.)|.*\.(pem|key|p12|pfx|sqlite3?|db|dump|bak)$)' | grep -v '^\.env\.example$'; then
+            echo "Blocked: sensitive file tracked in git"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Secret scan (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Dependency vulnerability audit
+        run: npm audit --audit-level=high
+
+      - name: Lint and formatting check
+        run: |
+          npm run lint
+          npm run format:check
+
+      - name: Type-check, build, and unit tests
+        run: |
+          npm run build
+          npm test

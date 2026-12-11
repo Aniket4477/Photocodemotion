@@ -69,6 +69,35 @@ export interface ExportDialogContext {
   onToast: (msg: string, kind?: 'info' | 'error') => void;
 }
 
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string | boolean> = {},
+  children: Array<Node | string> = [],
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === true) node.setAttribute(k, '');
+    else if (v !== false) node.setAttribute(k, v);
+  }
+  for (const child of children) {
+    node.append(child);
+  }
+  return node;
+}
+
+function makeSelectRow(
+  labelText: string,
+  selectId: string,
+  options: ReadonlyArray<readonly [string, string]>,
+): HTMLLabelElement {
+  const select = el(
+    'select',
+    { id: selectId },
+    options.map(([value, text]) => el('option', { value }, [text])),
+  );
+  return el('label', { class: 'control' }, [labelText, select]);
+}
+
 export class ExportDialogController {
   private readonly dialog: HTMLDialogElement;
   private prefs: ExportPreferences;
@@ -94,100 +123,93 @@ export class ExportDialogController {
   }
 
   private buildDialog(): HTMLDialogElement {
-    const dlg = document.createElement('dialog');
-    dlg.className = 'export-dialog';
-    dlg.setAttribute('aria-labelledby', 'exportDialogTitle');
+    const dlg = el('dialog', {
+      class: 'export-dialog',
+      'aria-labelledby': 'exportDialogTitle',
+    });
 
-    dlg.innerHTML = `
-      <form method="dialog" class="export-dialog-inner">
-        <div class="export-header">
-          <h2 id="exportDialogTitle">Export Portrait</h2>
-          <button type="button" class="btn" id="exportCloseBtn" aria-label="Close export dialog">Close</button>
-        </div>
+    const loopOptions = [
+      ['4', '4 seconds'],
+      ['6', '6 seconds'],
+      ['8', '8 seconds'],
+      ['12', '12 seconds'],
+    ] as const;
 
-        <div class="export-formats" role="tablist" aria-label="Export format">
-          <button type="button" class="tab-btn" data-fmt="video">Video</button>
-          <button type="button" class="tab-btn" data-fmt="gif">GIF</button>
-          <button type="button" class="tab-btn" data-fmt="png">PNG</button>
-          <button type="button" class="tab-btn" data-fmt="txt">TXT</button>
-        </div>
+    const form = el('form', { method: 'dialog', class: 'export-dialog-inner' }, [
+      el('div', { class: 'export-header' }, [
+        el('h2', { id: 'exportDialogTitle' }, ['Export Portrait']),
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'btn',
+            id: 'exportCloseBtn',
+            'aria-label': 'Close export dialog',
+          },
+          ['Close'],
+        ),
+      ]),
+      el('div', { class: 'export-formats', role: 'tablist', 'aria-label': 'Export format' }, [
+        el('button', { type: 'button', class: 'tab-btn', 'data-fmt': 'video' }, ['Video']),
+        el('button', { type: 'button', class: 'tab-btn', 'data-fmt': 'gif' }, ['GIF']),
+        el('button', { type: 'button', class: 'tab-btn', 'data-fmt': 'png' }, ['PNG']),
+        el('button', { type: 'button', class: 'tab-btn', 'data-fmt': 'txt' }, ['TXT']),
+      ]),
+      el('div', { class: 'export-section', 'data-section': 'video' }, [
+        makeSelectRow('Aspect ratio', 'exportAspect', [
+          ['original', 'Original stage'],
+          ['1:1', '1:1 (1080×1080)'],
+          ['4:5', '4:5 (1080×1350)'],
+          ['9:16', '9:16 (1080×1920)'],
+          ['16:9', '16:9 (1280×720)'],
+        ]),
+        makeSelectRow('Loop length', 'exportVideoLoop', loopOptions),
+        el('p', { class: 'export-note', id: 'exportVideoNote' }, [
+          '30 fps seamless loop. Uses hardware WebCodecs (MP4/WebM) when available.',
+        ]),
+      ]),
+      el('div', { class: 'export-section', 'data-section': 'gif' }, [
+        makeSelectRow('Width (max 600 px)', 'exportGifWidth', [
+          ['360', '360 px'],
+          ['480', '480 px'],
+          ['600', '600 px'],
+        ]),
+        makeSelectRow('Loop length', 'exportGifLoop', loopOptions),
+        el('p', { class: 'export-note', id: 'exportGifEstimate' }, [
+          '15 fps, fixed theme palette, glow off.',
+        ]),
+      ]),
+      el('div', { class: 'export-section', 'data-section': 'png' }, [
+        makeSelectRow('Resolution scale', 'exportPngScale', [
+          ['1', '1x stage'],
+          ['2', '2x stage'],
+          ['4', '4x stage (capped at 16 MP)'],
+        ]),
+        el('p', { class: 'export-note', id: 'exportPngEstimate' }),
+      ]),
+      el('div', { class: 'export-section', 'data-section': 'txt' }, [
+        el('p', { class: 'export-note' }, [
+          'Exports plain monospace ASCII text with trailing spaces trimmed on each line.',
+        ]),
+      ]),
+      el('div', { class: 'export-progress-wrap', id: 'exportProgressWrap', hidden: true }, [
+        el('progress', { id: 'exportProgressBar', max: '1', value: '0' }),
+        el('span', { class: 'export-note', id: 'exportProgressText' }, ['Preparing…']),
+      ]),
+      el('div', { class: 'export-actions' }, [
+        el('button', { type: 'button', class: 'btn', id: 'exportCancelBtn', hidden: true }, [
+          'Cancel',
+        ]),
+        el('button', { type: 'button', class: 'btn', id: 'exportSecondaryBtn', hidden: true }, [
+          'Copy to Clipboard',
+        ]),
+        el('button', { type: 'button', class: 'btn btn-primary', id: 'exportStartBtn' }, [
+          'Export',
+        ]),
+      ]),
+    ]);
 
-        <div class="export-section" data-section="video">
-          <label class="control">
-            Aspect ratio
-            <select id="exportAspect">
-              <option value="original">Original stage</option>
-              <option value="1:1">1:1 (1080×1080)</option>
-              <option value="4:5">4:5 (1080×1350)</option>
-              <option value="9:16">9:16 (1080×1920)</option>
-              <option value="16:9">16:9 (1280×720)</option>
-            </select>
-          </label>
-          <label class="control">
-            Loop length
-            <select id="exportVideoLoop">
-              <option value="4">4 seconds</option>
-              <option value="6">6 seconds</option>
-              <option value="8">8 seconds</option>
-              <option value="12">12 seconds</option>
-            </select>
-          </label>
-          <p class="export-note" id="exportVideoNote">
-            30 fps seamless loop. Uses hardware WebCodecs (MP4/WebM) when available.
-          </p>
-        </div>
-
-        <div class="export-section" data-section="gif">
-          <label class="control">
-            Width (max 600 px)
-            <select id="exportGifWidth">
-              <option value="360">360 px</option>
-              <option value="480">480 px</option>
-              <option value="600">600 px</option>
-            </select>
-          </label>
-          <label class="control">
-            Loop length
-            <select id="exportGifLoop">
-              <option value="4">4 seconds</option>
-              <option value="6">6 seconds</option>
-              <option value="8">8 seconds</option>
-              <option value="12">12 seconds</option>
-            </select>
-          </label>
-          <p class="export-note" id="exportGifEstimate">15 fps, fixed theme palette, glow off.</p>
-        </div>
-
-        <div class="export-section" data-section="png">
-          <label class="control">
-            Resolution scale
-            <select id="exportPngScale">
-              <option value="1">1x stage</option>
-              <option value="2">2x stage</option>
-              <option value="4">4x stage (capped at 16 MP)</option>
-            </select>
-          </label>
-          <p class="export-note" id="exportPngEstimate"></p>
-        </div>
-
-        <div class="export-section" data-section="txt">
-          <p class="export-note">
-            Exports plain monospace ASCII text with trailing spaces trimmed on each line.
-          </p>
-        </div>
-
-        <div class="export-progress-wrap" id="exportProgressWrap" hidden>
-          <progress id="exportProgressBar" max="1" value="0"></progress>
-          <span class="export-note" id="exportProgressText">Preparing…</span>
-        </div>
-
-        <div class="export-actions">
-          <button type="button" class="btn" id="exportCancelBtn" hidden>Cancel</button>
-          <button type="button" class="btn" id="exportSecondaryBtn" hidden>Copy to Clipboard</button>
-          <button type="button" class="btn btn-primary" id="exportStartBtn">Export</button>
-        </div>
-      </form>
-    `;
+    dlg.appendChild(form);
 
     dlg.querySelector('#exportCloseBtn')!.addEventListener('click', () => {
       if (this.busy) {
