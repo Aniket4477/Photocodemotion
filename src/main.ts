@@ -1,5 +1,9 @@
 import './styles/main.css';
+import { inject } from '@vercel/analytics';
 import { clampPan, getDefaultSettings, loadPersistedSettings, SettingsStore } from './app/settings';
+
+// Initialize Vercel Analytics
+inject();
 import { exportOffscreenPng } from './export/png';
 import { copyPlainText } from './export/text';
 import { autoTuneFromSource } from './image/autoTune';
