@@ -46,7 +46,7 @@ export function computeVideoDimensions(
 interface SelectedWebCodecsTarget {
   container: 'mp4' | 'webm';
   codecString: string;
-  muxerCodec: 'avc' | 'V_VP9' | 'V_VP8';
+  muxerCodec: 'avc' | 'vp9' | 'vp8';
   mimeType: string;
   ext: 'mp4' | 'webm';
 }
@@ -86,14 +86,14 @@ async function detectWebCodecsTarget(
     {
       container: 'webm',
       codecString: 'vp09.00.10.08',
-      muxerCodec: 'V_VP9',
+      muxerCodec: 'vp9',
       mimeType: 'video/webm',
       ext: 'webm',
     },
     {
       container: 'webm',
       codecString: 'vp8',
-      muxerCodec: 'V_VP8',
+      muxerCodec: 'vp8',
       mimeType: 'video/webm',
       ext: 'webm',
     },
@@ -128,98 +128,35 @@ async function exportWithWebCodecs(
 ): Promise<void> {
   options.onMode?.('webcodecs', target.ext.toUpperCase());
 
+  const {
+    BufferTarget,
+    EncodedPacket,
+    EncodedVideoPacketSource,
+    Mp4OutputFormat,
+    Output,
+    WebMOutputFormat,
+  } = await import('mediabunny');
+
   const frameDurationUs = Math.round(1_000_000 / fps);
+  const bufferTarget = new BufferTarget();
+  const format =
+    target.container === 'mp4'
+      ? new Mp4OutputFormat({ fastStart: 'in-memory' })
+      : new WebMOutputFormat();
+  const output = new Output({ format, target: bufferTarget });
+  const videoSource = new EncodedVideoPacketSource(target.muxerCodec);
+  output.addVideoTrack(videoSource, { frameRate: fps });
+  await output.start();
+
   let encoderError: Error | null = null;
-  let encoder: VideoEncoder | null = null;
+  let addChain: Promise<void> = Promise.resolve();
+  let finalized = false;
 
-  if (target.container === 'mp4') {
-    const { Muxer, ArrayBufferTarget } = await import('mp4-muxer');
-    const muxer = new Muxer({
-      target: new ArrayBufferTarget(),
-      video: {
-        codec: 'avc',
-        width,
-        height,
-        frameRate: fps,
-      },
-      fastStart: 'in-memory',
-    });
-
-    encoder = new VideoEncoder({
-      output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
-      error: (err) => {
-        encoderError = err instanceof Error ? err : new Error(String(err));
-      },
-    });
-
-    try {
-      encoder.configure({
-        codec: target.codecString,
-        width,
-        height,
-        bitrate,
-        framerate: fps,
-      });
-
-      await stepDeterministicFrames({
-        source: options.source,
-        settings: options.settings,
-        width,
-        height,
-        fps,
-        loopSeconds: options.loopSeconds,
-        signal: options.signal,
-        onFrame: async (canvas, index, total, timestampUs) => {
-          if (encoderError) throw encoderError;
-          while (encoder && encoder.encodeQueueSize > 8) {
-            if (options.signal?.aborted) {
-              throw new DOMException('Export cancelled', 'AbortError');
-            }
-            await new Promise((r) => window.setTimeout(r, 8));
-          }
-          const frame = new VideoFrame(canvas, {
-            timestamp: timestampUs,
-            duration: frameDurationUs,
-          });
-          try {
-            encoder?.encode(frame, { keyFrame: index % fps === 0 });
-          } finally {
-            frame.close();
-          }
-          options.onProgress?.((index + 1) / total);
-        },
-      });
-
-      await encoder.flush();
-      if (encoderError) throw encoderError;
-      muxer.finalize();
-      const blob = new Blob([muxer.target.buffer], { type: target.mimeType });
-      downloadBlob(blob, buildExportFilename(target.ext));
-    } finally {
-      try {
-        if (encoder.state !== 'closed') encoder.close();
-      } catch {
-        // Ignore close errors during cleanup
-      }
-      encoder = null;
-    }
-    return;
-  }
-
-  // WebM muxer path (VP9 / VP8)
-  const { Muxer, ArrayBufferTarget } = await import('webm-muxer');
-  const muxer = new Muxer({
-    target: new ArrayBufferTarget(),
-    video: {
-      codec: target.muxerCodec,
-      width,
-      height,
-      frameRate: fps,
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => {
+      const packet = EncodedPacket.fromEncodedChunk(chunk);
+      addChain = addChain.then(() => videoSource.add(packet, meta));
     },
-  });
-
-  encoder = new VideoEncoder({
-    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
     error: (err) => {
       encoderError = err instanceof Error ? err : new Error(String(err));
     },
@@ -244,7 +181,7 @@ async function exportWithWebCodecs(
       signal: options.signal,
       onFrame: async (canvas, index, total, timestampUs) => {
         if (encoderError) throw encoderError;
-        while (encoder && encoder.encodeQueueSize > 8) {
+        while (encoder.encodeQueueSize > 8) {
           if (options.signal?.aborted) {
             throw new DOMException('Export cancelled', 'AbortError');
           }
@@ -255,7 +192,7 @@ async function exportWithWebCodecs(
           duration: frameDurationUs,
         });
         try {
-          encoder?.encode(frame, { keyFrame: index % fps === 0 });
+          encoder.encode(frame, { keyFrame: index % fps === 0 });
         } finally {
           frame.close();
         }
@@ -264,9 +201,17 @@ async function exportWithWebCodecs(
     });
 
     await encoder.flush();
+    await addChain;
     if (encoderError) throw encoderError;
-    muxer.finalize();
-    const blob = new Blob([muxer.target.buffer], { type: target.mimeType });
+
+    videoSource.close();
+    await output.finalize();
+    finalized = true;
+
+    if (!bufferTarget.buffer) {
+      throw new Error('Video output buffer was empty.');
+    }
+    const blob = new Blob([bufferTarget.buffer], { type: target.mimeType });
     downloadBlob(blob, buildExportFilename(target.ext));
   } finally {
     try {
@@ -274,7 +219,9 @@ async function exportWithWebCodecs(
     } catch {
       // Ignore close errors during cleanup
     }
-    encoder = null;
+    if (!finalized && output.state === 'started') {
+      await output.cancel().catch(() => undefined);
+    }
   }
 }
 

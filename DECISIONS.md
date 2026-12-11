@@ -40,3 +40,7 @@ This file records defaults and engineering choices made while implementing the L
 - **Static Vercel config (`vercel.json`)**: Pure static output (`dist/`) with immutable caching on `/assets/*`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`. No serverless functions or analytics are configured.
 - **Demo photo replacement**: Controlled by a single `DEMO_PHOTO` constant in `src/main.ts` pointing to `/demo/photo.jpg`.
 - **Browser matrix**: Automated Playwright QA ran on Chromium 159 (desktop `1440×900`, `1280×720`, and mobile `390×844` with `prefers-reduced-motion`). Firefox, Safari, iOS Safari, and Android Chrome support is documented in `README.md` based on runtime `VideoEncoder.isConfigSupported` / `MediaRecorder.isTypeSupported` feature detection and marked as not executed on physical hardware locally.
+
+## Post-Launch Maintenance: Muxer Migration
+
+- **Migrated to `mediabunny@1.66.6` (`MPL-2.0`)**: Replaced deprecated `mp4-muxer@5.2.2` and `webm-muxer@5.1.4` in `src/export/video.ts` per user request after Vercel build logs flagged deprecation warnings. Still lazy-loaded via dynamic `import('mediabunny')` so initial page JS stays under 22 KB gzipped.
