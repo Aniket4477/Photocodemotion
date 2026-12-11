@@ -27,6 +27,7 @@ pnpm-debug.log*
 coverage/
 playwright-report/
 test-results/
+*.sarif
 
 # Local databases and backups
 *.sqlite
