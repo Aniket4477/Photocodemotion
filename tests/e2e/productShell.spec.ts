@@ -103,3 +103,28 @@ test('mobile bottom sheet at 390x844 and reduced motion preference', async ({ br
 
   await context.close();
 });
+
+test('Space key only toggles play when focus is on body or canvas, and HEIC shows friendly toast', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+
+  const playBtn = page.locator('#playBtn');
+  await expect(playBtn).toHaveText('Pause');
+
+  await page.locator('#glowBtn').focus();
+  await page.keyboard.press('Space');
+  await expect(playBtn).toHaveText('Pause');
+
+  await page.locator('#asciiCanvas').focus();
+  await page.keyboard.press('Space');
+  await expect(playBtn).toHaveText('Play');
+
+  await page.setInputFiles('#fileInput', {
+    name: 'portrait.heic',
+    mimeType: 'image/heic',
+    buffer: Buffer.from('fake-heic'),
+  });
+  await expect(page.locator('.toast')).toContainText('HEIC/HEIF');
+});
