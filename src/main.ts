@@ -1,9 +1,6 @@
 import './styles/main.css';
 import { inject } from '@vercel/analytics';
 import { clampPan, getDefaultSettings, loadPersistedSettings, SettingsStore } from './app/settings';
-
-// Initialize Vercel Analytics
-inject();
 import { exportOffscreenPng } from './export/png';
 import { copyPlainText } from './export/text';
 import { autoTuneFromSource } from './image/autoTune';
@@ -40,6 +37,10 @@ const isLoopbackHost =
   window.location.hostname === 'localhost' ||
   window.location.hostname === '[::1]';
 const allowTestHooks = import.meta.env.DEV || isLoopbackHost;
+
+if (!allowTestHooks) {
+  inject();
+}
 
 const params = allowTestHooks ? new URLSearchParams(window.location.search) : null;
 const isDeterministicTest = params?.get('paused') === '1';
