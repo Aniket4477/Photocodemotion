@@ -45,7 +45,7 @@ const params = allowTestHooks ? new URLSearchParams(window.location.search) : nu
 const isDeterministicTest = params?.get('paused') === '1';
 const forcedRenderer = params?.get('renderer') ?? null;
 
-const defaultSettings = getDefaultSettings(window.innerWidth);
+const defaultSettings = getDefaultSettings(window.innerWidth, window.innerHeight);
 const initialSettings = isDeterministicTest
   ? defaultSettings
   : loadPersistedSettings(defaultSettings);

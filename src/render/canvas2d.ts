@@ -6,18 +6,24 @@ import {
   type ThemeBlendTable,
 } from './glyphAtlas';
 import {
+  CONTRAST_SCALE,
+  GAMMA_POST,
+  GAMMA_PRE,
   RIPPLE_DECAY,
   RIPPLE_DISPLACE_SCALE,
   RIPPLE_MIN_AMP,
   RIPPLE_SPATIAL_FREQ,
   RIPPLE_TIME_FREQ,
-  applyToneCurve,
+  SHIMMER_AMP,
+  SWEEP_AMP,
+  SWEEP_SPATIAL_FREQ,
   computeAspectScale,
   computeFrameMotion,
   computeGrid,
   computeSwayWeight,
   computeWaveX,
   computeWaveY,
+  hash2,
 } from './motion';
 import { RAMPS, mapToRampIndex } from './ramps';
 import { renderAsciiText } from './textRenderer';
@@ -44,6 +50,11 @@ export class Canvas2DRenderer implements Renderer {
   private baseCtx: CanvasRenderingContext2D | null = null;
   private glowCanvas: HTMLCanvasElement | null = null;
   private glowCtx: CanvasRenderingContext2D | null = null;
+
+  private preToneContrast = NaN;
+  private readonly preToneLut = new Float32Array(1025);
+  private readonly postGammaLut = new Float32Array(1025);
+  private postGammaBuilt = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -94,6 +105,29 @@ export class Canvas2DRenderer implements Renderer {
     return this.blendTable;
   }
 
+  private ensureToneLuts(contrast: number): void {
+    if (!this.postGammaBuilt) {
+      for (let i = 0; i <= 1024; i++) {
+        this.postGammaLut[i] = Math.pow(i / 1024, GAMMA_POST);
+      }
+      this.postGammaBuilt = true;
+    }
+    if (this.preToneContrast === contrast) return;
+    this.preToneContrast = contrast;
+
+    const k = contrast * CONTRAST_SCALE;
+    const loS = contrast !== 1 ? Math.tanh(-0.5 * k) : 0;
+    const spanS = contrast !== 1 ? Math.tanh(0.5 * k) - loS : 1;
+
+    for (let i = 0; i <= 1024; i++) {
+      let lum = Math.pow(i / 1024, GAMMA_PRE);
+      if (contrast !== 1) {
+        lum = (Math.tanh((lum - 0.5) * k) - loS) / spanS;
+      }
+      this.preToneLut[i] = lum;
+    }
+  }
+
   private ensureGlowBuffers(
     pw: number,
     ph: number,
@@ -139,6 +173,9 @@ export class Canvas2DRenderer implements Renderer {
     const grid = computeGrid(this.viewW, this.viewH, p.settings.cols);
     const atlas = this.ensureAtlas(p, grid.charW, grid.charH, grid.fontSize);
     const blend = this.ensureBlendTable(p);
+    this.ensureToneLuts(p.settings.contrast);
+    const preToneLut = this.preToneLut;
+    const postGammaLut = this.postGammaLut;
     const pixels = this.framePixels;
     pixels.fill(blend.bgPacked);
 
@@ -216,16 +253,27 @@ export class Canvas2DRenderer implements Renderer {
             ? 0
             : sampleSource(this.source, sx, sy);
 
-        const shaped = applyToneCurve(
-          rawLum,
-          p.settings.contrast,
-          vx,
-          vy,
-          c,
-          r,
-          fm,
-          p.settings.invert,
-        );
+        const clampedRaw = rawLum <= 0 ? 0 : rawLum >= 1 ? 1024 : (rawLum * 1024 + 0.5) | 0;
+        let lum = preToneLut[clampedRaw] ?? 0;
+
+        if (fm.ampScale > 0) {
+          const lightSweep =
+            Math.sin(
+              (vx * fm.sweepAngleX + vy * fm.sweepAngleY) * SWEEP_SPATIAL_FREQ -
+                fm.t * fm.sweepPhaseFreq,
+            ) *
+            SWEEP_AMP *
+            fm.ampScale;
+          const cellPhase = hash2(c, r) * Math.PI * 2;
+          const shimmer = Math.sin(fm.t * fm.shimmerFreq + cellPhase) * SHIMMER_AMP * fm.ampScale;
+          lum += lightSweep + shimmer;
+        }
+
+        if (lum < 0) lum = 0;
+        else if (lum > 1) lum = 1;
+        if (p.settings.invert) lum = 1 - lum;
+
+        const shaped = postGammaLut[(lum * 1024 + 0.5) | 0] ?? 0;
 
         const charIdx = mapToRampIndex(shaped, ramp.length);
         if ((ramp[charIdx] ?? ' ') === ' ') continue;

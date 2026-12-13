@@ -190,7 +190,7 @@ export function hash2(x: number, y: number): number {
 export function computeSwayWeight(dxCenter: number, dyCenter: number, ampScale: number): number {
   if (ampScale <= 0) return 0;
   // Center eyes move less than outer hair/edges so gaze stays sharp.
-  const radial = Math.min(1, Math.hypot(dxCenter, dyCenter) * RADIAL_SCALE);
+  const radial = Math.min(1, Math.sqrt(dxCenter * dxCenter + dyCenter * dyCenter) * RADIAL_SCALE);
   return (RADIAL_BASE + RADIAL_SLOPE * radial) * ampScale;
 }
 

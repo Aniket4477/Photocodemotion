@@ -85,17 +85,17 @@
         <p class="privacy-note">Your photo stays on your device</p>
       </div>
 
-      <div class="hud collapsed" id="hud" role="region" aria-label="Portrait controls">
+      <div class="hud" id="hud" role="region" aria-label="Portrait controls">
         <div class="sheet-bar">
           <button
             class="sheet-handle"
             id="sheetToggleBtn"
             type="button"
-            aria-expanded="false"
+            aria-expanded="true"
             aria-controls="hudBody"
           >
             <span class="sheet-pill" aria-hidden="true"></span>
-            <span id="sheetToggleLabel">Controls</span>
+            <span id="sheetToggleLabel">Collapse</span>
           </button>
           <div class="hud-quick">
             <button class="btn" id="uploadBtn" type="button">Upload</button>
@@ -103,12 +103,7 @@
             <button class="btn" id="autoBtn" type="button" title="Auto-tune contrast and theme">
               Auto
             </button>
-            <button
-              class="btn desktop-only"
-              id="hideBtn"
-              type="button"
-              title="Hide controls (or press H)"
-            >
+            <button class="btn" id="hideBtn" type="button" title="Hide controls (or press H)">
               Hide (H)
             </button>
           </div>

@@ -201,11 +201,11 @@ export function setupHud(
     callbacks.onOpenExport();
   });
 
-  // Mobile sheet expand/collapse & tabs
+  // Mobile sheet expand/collapse
   sheetToggleBtn.addEventListener('click', () => {
     const collapsed = hud.classList.toggle('collapsed');
     sheetToggleBtn.setAttribute('aria-expanded', String(!collapsed));
-    sheetToggleLabel.textContent = collapsed ? 'Controls' : 'Close';
+    sheetToggleLabel.textContent = collapsed ? 'Controls' : 'Collapse';
   });
 
   for (const btn of tabBtns) {
@@ -223,7 +223,7 @@ export function setupHud(
       if (hud.classList.contains('collapsed')) {
         hud.classList.remove('collapsed');
         sheetToggleBtn.setAttribute('aria-expanded', 'true');
-        sheetToggleLabel.textContent = 'Close';
+        sheetToggleLabel.textContent = 'Collapse';
       }
     });
   }

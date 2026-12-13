@@ -73,7 +73,9 @@ test('desktop shell: upload fixture, previews, presets, auto, pan/zoom, same-ori
   expect(externalUrls).toEqual([]);
 });
 
-test('mobile bottom sheet at 390x844 and reduced motion preference', async ({ browser }) => {
+test('mobile layout at 390x844 uses contain fit, shows all desktop controls including Export, and honors reduced motion', async ({
+  browser,
+}) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     reducedMotion: 'reduce',
@@ -85,21 +87,29 @@ test('mobile bottom sheet at 390x844 and reduced motion preference', async ({ br
   // Reduced motion starts paused
   await expect(page.locator('#playBtn')).toHaveText('Play');
 
-  // Mobile sheet starts collapsed
+  // Portrait mobile defaults to contain fit so the whole face fits cleanly without horizontal crop
+  await expect(page.locator('#fitSelect')).toHaveValue('contain');
+
+  // Mobile panel starts open with all Windows controls (including Export, Save PNG, Copy Text, Preset, Theme)
   const hud = page.locator('#hud');
-  await expect(hud).toHaveClass(/collapsed/);
+  await expect(hud).not.toHaveClass(/collapsed/);
+  await expect(page.locator('#openExportBtn')).toBeVisible();
+  await expect(page.locator('#saveBtn')).toBeVisible();
+  await expect(page.locator('#copyBtn')).toBeVisible();
+  await expect(page.locator('#presetSelect')).toBeVisible();
+  await expect(page.locator('#contrastRange')).toBeVisible();
 
   // Touch target size >= 44px on handle and quick buttons
   const handleBox = await page.locator('#sheetToggleBtn').boundingBox();
   expect(handleBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  const exportBox = await page.locator('#openExportBtn').boundingBox();
+  expect(exportBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 
-  // Expand sheet and switch tabs
+  // Collapsing the panel hides hud-body and expanding restores it
+  await page.click('#sheetToggleBtn');
+  await expect(hud).toHaveClass(/collapsed/);
   await page.click('#sheetToggleBtn');
   await expect(hud).not.toHaveClass(/collapsed/);
-
-  await page.click('.tab-btn[data-tab="frame"]');
-  await expect(page.locator('.hud-group[data-panel="frame"]')).toBeVisible();
-  await expect(page.locator('.hud-group[data-panel="look"]')).toBeHidden();
 
   await context.close();
 });

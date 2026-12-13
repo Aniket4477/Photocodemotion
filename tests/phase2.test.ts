@@ -58,8 +58,15 @@ describe('settings and pan clamping', () => {
     expect(clamped.panY).toBeCloseTo(-0.25, 6);
   });
 
+  it('defaults to contain framing on portrait viewports and cover on landscape viewports', () => {
+    expect(getDefaultSettings(390, 844).fit).toBe('contain');
+    expect(getDefaultSettings(390, 844).cols).toBe(90);
+    expect(getDefaultSettings(1280, 720).fit).toBe('cover');
+    expect(getDefaultSettings(1280, 720).cols).toBe(132);
+  });
+
   it('sanitizes out-of-range settings safely', () => {
-    const def = getDefaultSettings(1280);
+    const def = getDefaultSettings(1280, 720);
     const cleaned = sanitizeSettings({ cols: 999, contrast: -5, theme: 'invalid', zoom: 10 }, def);
     expect(cleaned.cols).toBe(190);
     expect(cleaned.contrast).toBe(0.6);

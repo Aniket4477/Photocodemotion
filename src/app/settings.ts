@@ -3,9 +3,10 @@ import { RAMPS } from '../render/ramps';
 import { THEMES } from '../render/themes';
 import type { FitMode, LoopSeconds, RampKey, Settings, ThemeKey } from '../render/types';
 
-export const SETTINGS_STORAGE_KEY = 'living-ascii-settings-v1';
+export const SETTINGS_STORAGE_KEY = 'living-ascii-settings-v2';
 
-export function getDefaultSettings(viewportWidth = 1280): Settings {
+export function getDefaultSettings(viewportWidth = 1280, viewportHeight = 720): Settings {
+  const isPortraitViewport = viewportWidth < viewportHeight;
   return {
     cols: viewportWidth <= 600 ? 90 : 132,
     contrast: 1.15,
@@ -14,7 +15,7 @@ export function getDefaultSettings(viewportWidth = 1280): Settings {
     theme: 'slate',
     glow: true,
     invert: false,
-    fit: 'cover',
+    fit: isPortraitViewport ? 'contain' : 'cover',
     zoom: 1,
     panX: 0,
     panY: 0,
